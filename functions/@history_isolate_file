@@ -1,0 +1,11 @@
+#!/usr/bin/env zsh
+
+# Sets REPLY to the history file name for directory $1
+
+emulate -L zsh
+setopt nomultibyte
+
+REPLY="${${1//\%/%25}//\//%2F}"
+
+# File names are limited to 255 bytes, zsh appends .LOCK and .new to this one
+(( $#REPLY <= 250 ))

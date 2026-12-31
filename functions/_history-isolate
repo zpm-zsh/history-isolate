@@ -1,0 +1,3 @@
+#compdef history-isolate
+
+_arguments '1:command:((off\:"use the global history here again" list\:"show isolated directories"))'

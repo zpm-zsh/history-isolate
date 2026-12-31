@@ -1,0 +1,74 @@
+#!/usr/bin/env zsh
+
+emulate -L zsh
+
+local list="$HISTORY_ISOLATE_DIR/dirs"
+local dir="${PWD:A}"
+local REPLY root tmp
+local -a dirs
+
+if (( $# > 1 )) || [[ "$1" != (|off|list) ]]; then
+  print -r -- 'Usage: history-isolate        keep the history of the current directory separate'
+  print -r -- '       history-isolate off    use the global history here again'
+  print -r -- '       history-isolate list   show isolated directories'
+  return 1
+fi
+
+[[ -r "$list" ]] && dirs=( ${(f)"$(<"$list")"} )
+@history_isolate_root
+root="$REPLY"
+
+case "$1" in
+  '')
+    if [[ "$root" == "$dir" ]]; then
+      print -r -- "History of '$(print -rD -- "$dir")' is already isolated"
+      return 1
+    fi
+    if [[ "${HOME:A}/" == "${dir%/}/"* ]]; then
+      print -r -- 'The home directory and its parents always use the global history'
+      return 1
+    fi
+    if [[ "$dir" == *$'\n'* ]] || ! @history_isolate_file "$dir"; then
+      print -r -- 'The path of this directory is too long or contains a line break'
+      return 1
+    fi
+
+    if ! ( umask 077; command mkdir -p -- "$HISTORY_ISOLATE_DIR/files" && print -r -- "$dir" >>| "$list" ); then
+      print -ru2 -- "history-isolate: cannot write '$list'"
+      return 1
+    fi
+    print -r -- "History of '$(print -rD -- "$dir")' is isolated"
+    ;;
+
+  off)
+    if [[ -z "$root" ]]; then
+      print -r -- 'The history is not isolated here'
+      return 1
+    fi
+
+    # Replace the file atomically so an interrupted write can't lose the list
+    dirs=( "${(@)dirs:#$root}" )
+    tmp="$list.$$"
+    if ! ( umask 077; { (( $#dirs )) && print -rl -- $dirs || : } >| "$tmp" && command mv -f -- "$tmp" "$list" ); then
+      print -ru2 -- "history-isolate: cannot write '$list'"
+      return 1
+    fi
+    print -r -- "History of '$(print -rD -- "$root")' is not isolated any more, its file is kept"
+    ;;
+
+  list)
+    for dir in $dirs; do
+      if [[ "$dir" == "$root" ]]; then
+        print -rn -- "${c[green]}${c[bold]}*${c[reset]} "
+      else
+        print -rn -- '  '
+      fi
+      print -r -- "${c[blue]}${c[bold]}$(print -rD -- "$dir")${c[reset]}"
+    done
+    return 0
+    ;;
+esac
+
+# Look at the marks again before the next prompt
+_history_isolate_pwd=''
+return 0

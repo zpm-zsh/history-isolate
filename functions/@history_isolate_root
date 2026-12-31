@@ -1,0 +1,21 @@
+#!/usr/bin/env zsh
+
+# Sets REPLY to the nearest marked directory that contains $PWD, or to ''
+
+emulate -L zsh
+
+local dir="${PWD:A}"
+local -a dirs
+
+REPLY=''
+[[ -r "$HISTORY_ISOLATE_DIR/dirs" ]] || return 1
+dirs=( ${(f)"$(<"$HISTORY_ISOLATE_DIR/dirs")"} )
+
+while true; do
+  if (( ${dirs[(Ie)$dir]} )); then
+    REPLY="$dir"
+    return 0
+  fi
+  [[ "$dir" == / ]] && return 1
+  dir="${dir:h}"
+done

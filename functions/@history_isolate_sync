@@ -1,0 +1,39 @@
+#!/usr/bin/env zsh
+
+# Switches the history to the one that belongs to $PWD.
+# No "emulate -L" here: fc writes history according to the user's own options.
+
+[[ "$PWD" == "$_history_isolate_pwd" ]] && return 0
+_history_isolate_pwd="$PWD"
+
+local REPLY root file
+
+@history_isolate_root
+root="$REPLY"
+[[ "$root" == "$_history_isolate_root" ]] && return 0
+
+if [[ -n "$_history_isolate_root" ]]; then
+  fc -P
+  _history_isolate_root=''
+fi
+
+[[ -n "$root" ]] || return 0
+
+@history_isolate_file "$root"
+file="$HISTORY_ISOLATE_DIR/files/$REPLY"
+
+if ! ( umask 077; command mkdir -p -- "${file:h}" && : >>| "$file" ) 2>/dev/null || [[ ! -r "$file" ]]; then
+  print -ru2 -- "history-isolate: cannot write '$file', commands go to the global history"
+  return 0
+fi
+
+# The new context starts with the global history, so save what is only in memory
+if [[ -n "$HISTFILE" ]]; then
+  fc -AI
+  fc -p "$HISTFILE"
+else
+  fc -p
+fi
+HISTFILE="$file"
+fc -R "$file"
+_history_isolate_root="$root"
